@@ -34,10 +34,16 @@ for (const a of loadAlbums().filter((x) => x.visibility === 'public')) { // 私�
   const src = path.join(OUTPUT, a.slug, 'web', c.base + '.jpg');
   const W = 1200, H = 630;
   const meta = await sharp(src).metadata();
-  const k = Math.max(W / meta.width, H / meta.height);
-  const rw = Math.max(W, Math.round(meta.width * k)), rh = Math.max(H, Math.round(meta.height * k));
-  await sharp(src).resize(rw, rh).extract({ left: Math.round((rw - W) * (a.coverX ?? 50) / 100), top: Math.round((rh - H) * (a.coverPos ?? 50) / 100), width: W, height: H })
-    .jpeg({ quality: 82, mozjpeg: true }).toFile(path.join(dest, 'og', a.slug + '.jpg'));
+  // 直式照片整張放進去、兩側補相簿底色（裁成橫的會切到臉）；橫式照片才裁切
+  let og;
+  if (meta.height > meta.width) {
+    og = sharp(src).resize(W, H, { fit: 'contain', background: a.coverColor || '#54493c' });
+  } else {
+    const k = Math.max(W / meta.width, H / meta.height);
+    const rw = Math.max(W, Math.round(meta.width * k)), rh = Math.max(H, Math.round(meta.height * k));
+    og = sharp(src).resize(rw, rh).extract({ left: Math.round((rw - W) * (a.coverX ?? 50) / 100), top: Math.round((rh - H) * (a.coverPos ?? 50) / 100), width: W, height: H });
+  }
+  await og.jpeg({ quality: 82, mozjpeg: true }).toFile(path.join(dest, 'og', a.slug + '.jpg'));
   const target = `${SITE_URL}/album.html?a=${a.slug}`;
   const desc = `${m.count} 張照片，點開即可瀏覽、播放幻燈片${a.downloads ? '與下載' : ''}`;
   const dir = path.join(dest, 's', a.slug);
